@@ -1,0 +1,39 @@
+# Approach & Project Documentation: Address Classification Pipeline
+
+## 1. Project Overview & Objective
+The objective of this project is to build a robust, scalable machine learning classification pipeline for property addresses. The challenge is to correctly classify an unevenly distributed dataset of addresses into specific categories (e.g., flat, commercial unit, houseorplot, landparcel, others). Currently, the system achieves an accuracy of >90% (90.38% on raw validation data) by utilizing a production-grade Hybrid ML architecture that combines deep semantic models with structural heuristics, balanced by an ensemble classifier.
+
+## 2. Core Architectural Strategy
+The project relies on a multi-stage approach, shifting from unstable rule-based heuristics to a data-driven pipeline, allowing robust extraction of contextual and structural address details.
+
+### A. Data Preprocessing & Augmentation
+- **Normalization:** Raw address text undergoes a rigorous cleaning process (lowercasing, punctuation removal, expanding abbreviations, ordinal normalization, etc.) through a `TextCleaner` module.
+- **Handling Class Imbalance:** Certain specific categories, particularly `landparcel` and `others`, are minority classes. A `SyntheticDataGenerator` intelligently augments these instances up to a targeted ratio to prevent model bias against underrepresented labels.
+
+### B. Hybrid Feature Engineering
+Instead of relying solely on one method, the architecture extracts features dynamically to build a "Hybrid Feature Stack", preventing class confusion:
+1. **Semantic Embeddings:** Using Sentence-BERT (`all-mpnet-base-v2`), the text is converted into rich, dense 768-dimensional contextual vectors. This extracts the overarching semantics of the address.
+2. **Regex Pipeline / Structural Features:** A 38-dimensional explicit structural feature vector is produced via robust regular expressions (identifying metrics like numbers, plotting terms, unit keywords, sector markers).
+3. **Fusion via Modular Builder:** `src/features/build_features.py` unifies the mapping. These two subsets are combined, scaling the regex features via Standard Scaling to prevent them from overwhelmingly masking the embeddings, resulting in a cohesive feature matrix.
+
+### C. Ensemble Modeling
+A hard model selection can reduce generalization. Therefore, the training employs an ensemble approach with a "Soft Voting" methodology:
+- **LightGBM (Tree-based):** Excellent at interpreting non-linear connections within the structural features alongside the embeddings. Configured to handle 'balanced' class weights. (Accounts for 60% weight).
+- **Logistic Regression (Linear):** Serves as a robust baseline that leverages the high-dimensional embedding space cleanly. (Accounts for 40% weight).
+
+## 3. Modular Pipeline Design
+The execution pipeline is decoupled into discrete, state-saving tasks.
+
+*   `01_prepare_data.py`: Centralizes cleaning and synthesizes new samples to output high-quality training csv splits.
+*   `02_build_features.py`: Disk-caches computationally expensive embeddings in `artifacts/embeddings_cache` and fuses them with explicit structural logic to output `processed/features.npz`.
+*   `03_train.py`: Trains the ensemble based on the configured configuration and dumps a `.joblib` model artifact to the disk.
+*   `04_evaluate.py`: Evaluates the pipeline end-to-end on raw data (e.g. `val.csv`). It dynamically cleans the raw text using `TextCleaner` to match training distributions, builds features on-the-fly via the shared `build_features` module, and calculates exact score metrics against validation ground truth (evaluations report metrics up to 90.38% Accuracy and 88.7% Macro F1).
+*   `05_predict.py`: CLI-based Inference layer, processing out-of-bag distributions and dispensing label probabilities.
+
+## 4. Key Configuration Driven execution
+All core pipeline functionality is tightly controlled by `config.yaml`. There are no hard-coded hyper-parameters scattered in scripts. Thresholds (e.g., test split size, LGBM dimensions, LR configuration, soft-voting metrics, embedding sizes) can be altered in real-time iteratively ensuring a highly reproducible experimentation base.
+
+## 5. Potential Future Improvements (Road to 92%+)
+- **Dimensionality Reduction:** Utilize PCA-based embedding reduction on the high-dimensional feature set to suppress noise before fusion.
+- **Hyperparameter Optimization:** Integrate Optuna to exhaustively tune LightGBM leaf density against LR regularization.
+- **Stacking Ensemble:** Substitute the soft voting implementation with a Stacking Classifier (e.g. Meta-Logistic-Regression Layer) relying entirely on data-driven weights.

@@ -1,0 +1,17 @@
+pandas
+scikit-learn
+catboost
+sentence-transformers
+numpy
+scipy
+joblib
+pyyaml
+tqdm
+matplotlib
+seaborn
+torch
+transformers
+tokenizers
+huggingface-hub
+lightgbm
+optuna

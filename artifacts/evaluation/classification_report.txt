@@ -1,0 +1,18 @@
+Evaluation Metrics
+============================================================
+Accuracy    : 0.9038
+Macro F1    : 0.8879
+Weighted F1 : 0.9038
+
+Classification Report:
+                 precision    recall  f1-score   support
+
+commercial unit       0.88      0.92      0.90       272
+           flat       0.96      0.93      0.94       816
+    houseorplot       0.90      0.87      0.88       717
+     landparcel       0.78      0.80      0.79       251
+         others       0.90      0.95      0.92       625
+
+       accuracy                           0.90      2681
+      macro avg       0.88      0.89      0.89      2681
+   weighted avg       0.90      0.90      0.90      2681
